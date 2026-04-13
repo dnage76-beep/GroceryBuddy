@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+@theme {
+  /* Primary - warm muted green (earthy grocery feel) */
+  --color-primary-50: #f6f7f0;
+  --color-primary-100: #e8ebd8;
+  --color-primary-200: #d1d7b2;
+  --color-primary-300: #b3bd84;
+  --color-primary-400: #97a35e;
+  --color-primary-500: #7a8744;
+  --color-primary-600: #5e6b33;
+  --color-primary-700: #4a5429;
+  --color-primary-800: #3b4322;
+  --color-primary-900: #2e351c;
+
+  /* Accent - warm amber/mustard for deals */
+  --color-accent-50: #fdf8ef;
+  --color-accent-100: #f8ecd3;
+  --color-accent-200: #f0d6a4;
+  --color-accent-300: #e6bb6e;
+  --color-accent-400: #dba040;
+  --color-accent-500: #c4862e;
+  --color-accent-600: #a66a22;
+  --color-accent-700: #874f1e;
+
+  /* Danger - muted warm red */
+  --color-danger-50: #fdf3f0;
+  --color-danger-100: #fae0d8;
+  --color-danger-200: #f4c0b0;
+  --color-danger-400: #d97a6a;
+  --color-danger-500: #c45a48;
+  --color-danger-600: #a8422f;
+
+  /* Surface colors - warm paper/bone white */
+  --color-surface: #faf8f4;
+  --color-surface-secondary: #f5f1eb;
+  --color-surface-tertiary: #ede8e0;
+
+  /* Fonts */
+  --font-sans: "DM Sans", "Inter", system-ui, sans-serif;
+  --font-heading: "Playfair Display", "DM Serif Display", Georgia, serif;
+
+  /* Border color */
+  --color-sketch: #d4cfc5;
+  --color-sketch-dark: #b8b0a2;
+
+  /* Bottom nav height */
+  --spacing-nav: 5rem;
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Global poster-board texture — linen/canvas weave baked into body bg.
+     Two stretched fractal noise layers (horizontal + vertical threads)
+     give a directional fiber weave, tinted warm brown, sitting on top
+     of the base surface color. background-attachment: fixed so it
+     doesn't drag on scroll. Lives BEHIND content so cards/text stay
+     crisp on top. */
+  body {
+    margin: 0;
+    color: #3d3527;
+    font-size: 16px;
+    line-height: 1.5;
+    background-color: var(--color-surface-secondary);
+    background-image:
+      /* Horizontal thread fibers — wide, thin noise stretched sideways */
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='h'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='2.4 0.015' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.30  0 0 0 0 0.24  0 0 0 0 0.15  0 0 0 0.9 0'/%3E%3C/filter%3E%3Crect width='420' height='420' filter='url(%23h)' opacity='0.28'/%3E%3C/svg%3E"),
+      /* Vertical thread fibers — wide, thin noise stretched upright */
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='v'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.015 2.4' numOctaves='2' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.30  0 0 0 0 0.24  0 0 0 0 0.15  0 0 0 0.9 0'/%3E%3C/filter%3E%3Crect width='420' height='420' filter='url(%23v)' opacity='0.22'/%3E%3C/svg%3E"),
+      /* Fine grain speckle for depth between threads */
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.6' numOctaves='2' seed='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.28  0 0 0 0 0.22  0 0 0 0 0.14  0 0 0 0.85 0'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23g)' opacity='0.12'/%3E%3C/svg%3E"),
+      /* Warm vignette tints for natural paper feel */
+      radial-gradient(ellipse at 15% 10%, rgba(170, 145, 100, 0.14) 0%, transparent 55%),
+      radial-gradient(ellipse at 85% 90%, rgba(170, 145, 100, 0.12) 0%, transparent 55%),
+      linear-gradient(var(--color-surface-secondary), var(--color-surface-secondary));
+    background-attachment: fixed, fixed, fixed, fixed, fixed, fixed;
+    background-repeat: repeat, repeat, repeat, no-repeat, no-repeat, no-repeat;
+    background-size: 420px 420px, 420px 420px, 260px 260px, auto, auto, auto;
+  }
+
+  #root {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.01em;
+  }
+}
+
+@layer utilities {
+  /* Clean rounded border with subtle warmth */
+  .sketch-border {
+    border: 1.5px solid var(--color-sketch);
+    border-radius: 12px;
+    position: relative;
+  }
+
+  .sketch-border-sm {
+    border: 1px solid var(--color-sketch);
+    border-radius: 10px;
+  }
+
+  .sketch-border-alt {
+    border: 1.5px solid var(--color-sketch);
+    border-radius: 10px;
+  }
+
+  /* Paper sheet for cards — opaque cream with visible paper grain and
+     long fiber streaks baked in. Each card looks like a real sheet of
+     paper sitting on the poster board. */
+  .paper-bg {
+    background-color: #fbf6ec;
+    background-image:
+      /* Fine paper fiber grain — tight noise */
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.30  0 0 0 0 0.23  0 0 0 0 0.13  0 0 0 0.95 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23p)' opacity='0.22'/%3E%3C/svg%3E"),
+      /* Horizontal fiber streaks — gives paper its directional grain */
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='2.8 0.5' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.28  0 0 0 0 0.22  0 0 0 0 0.13  0 0 0 0.9 0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23f)' opacity='0.14'/%3E%3C/svg%3E"),
+      /* Soft warm highlight + shadow vignettes so the paper has life */
+      radial-gradient(ellipse at 25% 15%, rgba(255, 253, 244, 0.55) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 85%, rgba(190, 170, 130, 0.14) 0%, transparent 65%);
+    background-repeat: repeat, repeat, no-repeat, no-repeat;
+    background-size: 200px 200px, 300px 300px, auto, auto;
+  }
+
+  /* Subtle warm shadow */
+  .sketch-shadow {
+    box-shadow:
+      0 1px 3px rgba(100, 90, 70, 0.08),
+      0 2px 8px rgba(100, 90, 70, 0.04);
+  }
+
+  .sketch-shadow-hover {
+    box-shadow:
+      0 2px 6px rgba(100, 90, 70, 0.12),
+      0 4px 12px rgba(100, 90, 70, 0.06);
+  }
+
+  /* Horizontal scroll strip: hide scrollbar, smooth snap */
+  .scroll-strip {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+  }
+  .scroll-strip::-webkit-scrollbar {
+    display: none;
+  }
+  .scroll-strip > * > * {
+    scroll-snap-align: start;
+  }
+}
