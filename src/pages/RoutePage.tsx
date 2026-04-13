@@ -175,14 +175,16 @@ export function RoutePage() {
                   transition={{ delay: idx * 0.1 }}
                 >
                   {/* Drive time */}
-                  <div className="flex items-center gap-3 pl-1 mb-2">
-                    <div className="w-7 flex justify-center">
-                      <Car size={12} className="text-[#a89878]" />
+                  {stop.driveMinutesFromPrev != null && (
+                    <div className="flex items-center gap-3 pl-1 mb-2">
+                      <div className="w-7 flex justify-center">
+                        <Car size={12} className="text-[#a89878]" />
+                      </div>
+                      <span className="text-xs text-[#a89878]">
+                        ~{stop.driveMinutesFromPrev} min drive
+                      </span>
                     </div>
-                    <span className="text-xs text-[#a89878]">
-                      ~{stop.store.driveMinutes} min drive
-                    </span>
-                  </div>
+                  )}
 
                   {/* Store stop */}
                   <Card padding="sm" className="ml-10 relative">

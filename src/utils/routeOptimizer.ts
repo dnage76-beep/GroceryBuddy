@@ -116,7 +116,7 @@ export function optimizeRoute(
 
   if (strategy === 'fastest') {
     // Single store with best overall value (cheapest that has most items)
-    return buildSingleStoreRoute(unchecked, prices, stores);
+    return buildSingleStoreRoute(unchecked, prices, stores, 'fastest');
   }
 
   if (strategy === 'cheapest') {
@@ -125,7 +125,7 @@ export function optimizeRoute(
   }
 
   // Balanced: split only if savings > $3 and adds < 15 min drive time
-  const single = buildSingleStoreRoute(unchecked, prices, stores);
+  const single = buildSingleStoreRoute(unchecked, prices, stores, 'balanced');
   const split = buildCheapestRoute(unchecked, prices, stores, maxStores);
 
   const worthSplitting = split.savingsVsSingleStore > 3 &&
@@ -137,7 +137,8 @@ export function optimizeRoute(
 function buildSingleStoreRoute(
   items: GroceryItem[],
   prices: PriceEntry[],
-  stores: Store[]
+  stores: Store[],
+  strategy: RouteStrategy = 'fastest'
 ): OptimizedRoute {
   // Find store with lowest total that carries the most items
   let bestStore: Store | null = null;
@@ -170,16 +171,17 @@ function buildSingleStoreRoute(
     return emptyRoute();
   }
 
-  const { totalMiles, totalMinutes } = calculateRouteDistance([bestStore]);
+  const { totalMiles, totalMinutes, legs } = calculateRouteDistance([bestStore]);
 
   const stop: RouteStop = {
     store: bestStore,
     items: bestItems,
     subtotal: bestTotal,
+    driveMinutesFromPrev: legs[0]?.minutes,
   };
 
   return {
-    strategy: 'fastest',
+    strategy,
     stops: [stop],
     totalCost: bestTotal,
     totalDriveMinutes: totalMinutes,
@@ -257,9 +259,13 @@ function buildCheapestRoute(
   const orderedStoreList = orderedStores.map((s) => s.store);
   const { totalMiles, totalMinutes, legs } = calculateRouteDistance(orderedStoreList);
 
-  for (let i = 0; i < stops.length - 1; i++) {
-    stops[i].driveMinutesToNext = legs[i + 1]?.minutes;
-    stops[i].distanceToNextMiles = legs[i + 1]?.miles;
+  // Leg 0 = home->first store, leg 1 = store0->store1, etc.
+  for (let i = 0; i < stops.length; i++) {
+    stops[i].driveMinutesFromPrev = legs[i]?.minutes;
+    if (i < stops.length - 1) {
+      stops[i].driveMinutesToNext = legs[i + 1]?.minutes;
+      stops[i].distanceToNextMiles = legs[i + 1]?.miles;
+    }
   }
 
   const totalCost = stops.reduce((sum, s) => sum + s.subtotal, 0);

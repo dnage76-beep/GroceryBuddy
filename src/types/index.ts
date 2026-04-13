@@ -135,6 +135,7 @@ export interface RouteStop {
   store: Store;
   items: { item: GroceryItem; price: number }[];
   subtotal: number;
+  driveMinutesFromPrev?: number;
   driveMinutesToNext?: number;
   distanceToNextMiles?: number;
 }

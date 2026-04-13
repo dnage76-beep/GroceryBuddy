@@ -25,6 +25,8 @@ const storeMultipliers: Record<string, number> = {
   'jewel-palatine-plum': 1.0,
   'marianos-palatine': 0.97,
   'marianos-hoffman': 0.97,
+  'marianos-arlington': 0.97,
+  'marianos-des-plaines': 0.97,
   'target-arlington': 0.95,
   'trader-joes-arlington': 1.08,
   'trader-joes-schaumburg': 1.08,

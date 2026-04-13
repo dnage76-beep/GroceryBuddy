@@ -48,10 +48,11 @@ function parseLine(raw: string): ParsedLine | null {
   if (!line) return null;
 
   // Remove common list prefixes: "- ", "* ", "• ", "[ ] ", "[x] ", numbers "1. "
+  // Also handle Apple Reminders Unicode checkboxes (☐ ☑ ⬜ ✅)
   line = line.replace(/^[-*•]\s*/, '');
-  line = line.replace(/^\[[ x]?\]\s*/i, '');
+  line = line.replace(/^\[[ x✓]?\]\s*/i, '');
   line = line.replace(/^\d+[.)]\s*/, '');
-  line = line.replace(/^✓\s*/, '');
+  line = line.replace(/^[☐☑⬜✓✅🔲◻◼▪▫]\s*/, '');
   line = line.trim();
 
   if (!line || line.length < 2) return null;
