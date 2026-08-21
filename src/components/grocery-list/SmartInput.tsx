@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
-import { Search, Plus, Sparkles } from 'lucide-react';
+import { Search, Plus, Sparkles, Loader2, Globe } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { mockItems, type MockItem } from '../../data/mockItems';
 import { useGroceryStore } from '../../stores/useGroceryStore';
@@ -7,6 +7,7 @@ import { useSettingsStore } from '../../stores/useSettingsStore';
 import { AisleIcon } from '../ui/AisleIcon';
 import { selectBestVariant, getBestPriceForVariant } from '../../utils/variantSelector';
 import { getVariantsForItem } from '../../utils/variantSelector';
+import { searchProducts, type SearchProduct } from '../../lib/api';
 import type { GroceryItem, AisleCategory } from '../../types';
 
 function generateId() {
@@ -20,20 +21,38 @@ interface SuggestionWithVariant extends MockItem {
   variantPrice?: number;
 }
 
+// Map live search categories to our AisleCategory type
+function toAisleCategory(cat: string): AisleCategory {
+  const map: Record<string, AisleCategory> = {
+    dairy: 'dairy', meat: 'meat', seafood: 'meat', produce: 'produce',
+    bakery: 'bakery', breakfast: 'pantry', grains: 'pantry',
+    'canned-goods': 'pantry', condiments: 'pantry', baking: 'pantry',
+    deli: 'meat', beverages: 'beverages', snacks: 'snacks',
+    frozen: 'frozen', household: 'household', health: 'household',
+    baby: 'household', pet: 'household', general: 'pantry',
+  };
+  return map[cat] ?? 'pantry';
+}
+
 export function SmartInput() {
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
   const [suggestions, setSuggestions] = useState<SuggestionWithVariant[]>([]);
+  const [liveResults, setLiveResults] = useState<SearchProduct[]>([]);
+  const [liveLoading, setLiveLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout>>(null);
   const addItem = useGroceryStore((s) => s.addItem);
   const recordVariantChoice = useGroceryStore((s) => s.recordVariantChoice);
   const items = useGroceryStore((s) => s.items);
   const purchaseHistory = useGroceryStore((s) => s.purchaseHistory);
   const dietaryFilters = useSettingsStore((s) => s.dietaryFilters);
   const preferredStoreIds = useSettingsStore((s) => s.preferredStoreIds);
+  const zip = useSettingsStore((s) => s.zip);
 
   const recentCategories = useMemo(() => items.slice(-5).map((i) => i.category), [items]);
 
+  // Local mock suggestions
   useEffect(() => {
     const existingIds = new Set(items.map((i) => i.name.toLowerCase()));
 
@@ -93,6 +112,37 @@ export function SmartInput() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, focused, items, dietaryFilters, preferredStoreIds, purchaseHistory]);
 
+  // Live search when local results are sparse
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    setLiveResults([]);
+
+    const q = query.trim();
+    if (q.length < 2 || !zip) return;
+
+    // Only search live if local results are few
+    if (suggestions.length >= 3) return;
+
+    setLiveLoading(true);
+    debounceRef.current = setTimeout(async () => {
+      const result = await searchProducts(q, zip);
+      setLiveLoading(false);
+      if (result && result.results.length > 0) {
+        // Filter out items already in the list
+        const existingNames = new Set(items.map((i) => i.name.toLowerCase()));
+        const filtered = result.results.filter(
+          (r) => r.price !== null && r.price > 0 && !existingNames.has(r.name.toLowerCase())
+        );
+        setLiveResults(filtered.slice(0, 8));
+      }
+    }, 400);
+
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, zip, suggestions.length]);
+
   function addFromSuggestion(s: SuggestionWithVariant) {
     const newItem: GroceryItem = {
       id: generateId(),
@@ -113,6 +163,24 @@ export function SmartInput() {
       recordVariantChoice(s.variantId);
     }
     setQuery('');
+    setLiveResults([]);
+    inputRef.current?.focus();
+  }
+
+  function addFromLiveResult(r: SearchProduct) {
+    const newItem: GroceryItem = {
+      id: generateId(),
+      name: r.name,
+      category: toAisleCategory(r.category),
+      quantity: 1,
+      unit: r.size ?? 'each',
+      brand: r.brand ?? undefined,
+      checked: false,
+      estimatedPrice: r.onSale && r.salePrice ? r.salePrice : (r.price ?? undefined),
+    };
+    addItem(newItem);
+    setQuery('');
+    setLiveResults([]);
     inputRef.current?.focus();
   }
 
@@ -128,6 +196,7 @@ export function SmartInput() {
     };
     addItem(newItem);
     setQuery('');
+    setLiveResults([]);
     inputRef.current?.focus();
   }
 
@@ -135,13 +204,15 @@ export function SmartInput() {
     if (e.key === 'Enter') {
       if (suggestions.length > 0) {
         addFromSuggestion(suggestions[0]);
+      } else if (liveResults.length > 0) {
+        addFromLiveResult(liveResults[0]);
       } else {
         addCustomItem();
       }
     }
   }
 
-  const showDropdown = focused && (suggestions.length > 0 || query.trim().length > 0);
+  const showDropdown = focused && (suggestions.length > 0 || liveResults.length > 0 || liveLoading || query.trim().length > 0);
 
   return (
     <div className="relative">
@@ -178,8 +249,9 @@ export function SmartInput() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.15 }}
-            className="absolute top-full left-0 right-0 mt-1 paper-bg sketch-border sketch-shadow z-20 overflow-hidden"
+            className="absolute top-full left-0 right-0 mt-1 paper-bg sketch-border sketch-shadow z-20 overflow-hidden max-h-80 overflow-y-auto"
           >
+            {/* Local catalog suggestions */}
             {suggestions.map((s) => (
               <button
                 key={s.id}
@@ -218,6 +290,63 @@ export function SmartInput() {
                 <Plus size={16} className="text-[#a89878] shrink-0" />
               </button>
             ))}
+
+            {/* Live search results from Kroger */}
+            {liveResults.length > 0 && (
+              <>
+                {suggestions.length > 0 && (
+                  <div className="px-4 py-1.5 bg-surface-tertiary flex items-center gap-1.5">
+                    <Globe size={11} className="text-[#a89878]" />
+                    <span className="text-[10px] uppercase tracking-wider text-[#a89878] font-semibold">Store results</span>
+                  </div>
+                )}
+                {liveResults.map((r) => (
+                  <button
+                    key={r.productId}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      addFromLiveResult(r);
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-surface-tertiary transition-colors border-b border-sketch/30 last:border-0"
+                  >
+                    {r.imageUrl ? (
+                      <img src={r.imageUrl} alt="" className="w-8 h-8 object-contain rounded shrink-0" />
+                    ) : (
+                      <AisleIcon category={toAisleCategory(r.category)} size={20} className="text-[#8a7e6b]" />
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-[#3d3527] truncate">
+                        {highlightMatch(r.name, query)}
+                      </p>
+                      <p className="text-xs text-[#a89878] truncate">
+                        {r.brand ?? ''}{r.size ? ` · ${r.size}` : ''}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      {r.onSale && r.salePrice ? (
+                        <>
+                          <span className="text-xs font-bold text-red-600">${r.salePrice.toFixed(2)}</span>
+                          <span className="text-[10px] text-[#a89878] line-through ml-1">${r.price?.toFixed(2)}</span>
+                        </>
+                      ) : r.price ? (
+                        <span className="text-xs font-medium text-primary-600">${r.price.toFixed(2)}</span>
+                      ) : null}
+                    </div>
+                    <Plus size={16} className="text-[#a89878] shrink-0" />
+                  </button>
+                ))}
+              </>
+            )}
+
+            {/* Loading indicator */}
+            {liveLoading && suggestions.length === 0 && (
+              <div className="flex items-center justify-center gap-2 px-4 py-4">
+                <Loader2 size={16} className="animate-spin text-[#a89878]" />
+                <span className="text-xs text-[#a89878]">Searching stores...</span>
+              </div>
+            )}
+
+            {/* Add custom */}
             {query.trim() && !suggestions.some((s) => s.name.toLowerCase() === query.toLowerCase()) && (
               <button
                 onMouseDown={(e) => {

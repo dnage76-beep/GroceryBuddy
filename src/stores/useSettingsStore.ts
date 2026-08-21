@@ -6,6 +6,7 @@ interface SettingsState extends UserSettings {
   update: (settings: Partial<UserSettings>) => void;
   toggleStore: (storeId: string) => void;
   toggleDietaryFilter: (filter: string) => void;
+  setZip: (zip: string) => void;
 }
 
 const defaults: UserSettings = {
@@ -15,6 +16,8 @@ const defaults: UserSettings = {
   monthlyBudget: 500,
   budgetAlertsEnabled: true,
   dietaryFilters: [],
+  zip: null,
+  zipResolvedAt: null,
 };
 
 export const useSettingsStore = create<SettingsState>()(
@@ -39,6 +42,9 @@ export const useSettingsStore = create<SettingsState>()(
             : [...state.dietaryFilters, filter];
           return { dietaryFilters: filters };
         }),
+
+      setZip: (zip) =>
+        set({ zip, zipResolvedAt: new Date().toISOString() }),
     }),
     {
       name: 'grocery-buddy-settings',

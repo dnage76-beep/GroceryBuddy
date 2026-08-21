@@ -49,7 +49,7 @@ src/
 
 ## Planning & Documentation
 Detailed planning, feature backlog, and architectural decisions live in Derek's Obsidian vault:
-`~/Documents/Obsidian Vault/Projects/GroceryBuddy/`
+`~/Obsidian/Obsidian Vault/Projects/GroceryBuddy/`
 
 The `_docs/` folder in this repo mirrors a subset of those notes for anyone reading the code without Obsidian access. See `_docs/README.md` for the index.
 

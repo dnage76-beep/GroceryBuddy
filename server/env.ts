@@ -28,11 +28,16 @@ function required(name: string): string {
   return v;
 }
 
+function optional(name: string): string | undefined {
+  return process.env[name] || undefined;
+}
+
 export const env = {
   SUPABASE_URL: required('SUPABASE_URL'),
   SUPABASE_SECRET_KEY: required('SUPABASE_SECRET_KEY'),
   SUPABASE_PUBLISHABLE_KEY: required('SUPABASE_PUBLISHABLE_KEY'),
   KROGER_CLIENT_ID: required('KROGER_CLIENT_ID'),
   KROGER_CLIENT_SECRET: required('KROGER_CLIENT_SECRET'),
+  BLS_API_KEY: optional('BLS_API_KEY'),
   PORT: Number(process.env.PORT ?? 3001),
 };

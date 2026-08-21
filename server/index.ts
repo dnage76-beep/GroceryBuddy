@@ -10,6 +10,8 @@
 //   GET  /api/items/:itemId/variants  - distinct products (variants) for a canonical item
 //   GET  /api/items/:itemId/best      - best variant per store (lowest unit price)
 //   POST /api/refresh/:chain          - kick off an ingest for a chain (fire and forget)
+//   POST /api/location                - resolve ZIP to stores + data sources
+//   GET  /api/prices/:zip             - cascaded prices for all items at a ZIP
 
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
@@ -18,6 +20,10 @@ import { supabase } from './db/client.js';
 import { env } from './env.js';
 import { createLogger } from './lib/log.js';
 import { ingestKrogerStore } from './adapters/kroger/ingest.js';
+import { resolveZip } from './lib/zip-resolver.js';
+import { getCascadedPrices } from './lib/price-cascade.js';
+import { ingestBls } from './adapters/bls/ingest.js';
+import { liveSearch } from './lib/live-search.js';
 
 const log = createLogger('api');
 const app = new Hono();
@@ -180,6 +186,77 @@ app.post('/api/refresh/:chain', async (c) => {
   })();
 
   return c.json({ started: true, stores: stores?.length ?? 0 });
+});
+
+// Resolve a ZIP code to available stores and data sources.
+// Also triggers BLS ingest if no BLS data exists yet.
+app.post('/api/location', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const zip = body?.zip;
+  if (!zip || !/^\d{5}$/.test(zip)) {
+    return c.json({ error: 'Invalid ZIP code. Expected 5-digit US ZIP.' }, 400);
+  }
+
+  try {
+    // Ensure BLS data exists for this area
+    const blsStoreId = `bls-${(await import('./adapters/bls/area-codes.js')).zipToAreaCode(zip)}`;
+    const { count } = await supabase
+      .from('product_store_prices')
+      .select('*', { count: 'exact', head: true })
+      .eq('store_id', blsStoreId)
+      .gte('expires_at', new Date().toISOString());
+
+    if (!count || count === 0) {
+      log.info(`No BLS data for ZIP ${zip}, triggering ingest`);
+      await ingestBls(zip);
+    }
+
+    const resolved = await resolveZip(zip);
+    return c.json(resolved);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    log.error('location resolve failed', msg);
+    return c.json({ error: msg }, 500);
+  }
+});
+
+// Get cascaded prices for all canonical items at a ZIP.
+app.get('/api/prices/:zip', async (c) => {
+  const zip = c.req.param('zip');
+  if (!/^\d{5}$/.test(zip)) {
+    return c.json({ error: 'Invalid ZIP code' }, 400);
+  }
+
+  try {
+    const result = await getCascadedPrices(zip);
+    return c.json(result);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    log.error('price cascade failed', msg);
+    return c.json({ error: msg }, 500);
+  }
+});
+
+// Live product search
+app.get('/api/search', async (c) => {
+  const q = c.req.query('q');
+  const zip = c.req.query('zip');
+
+  if (!q || q.trim().length === 0) {
+    return c.json({ error: 'Missing required query param: q' }, 400);
+  }
+  if (!zip || !/^\d{5}$/.test(zip)) {
+    return c.json({ error: 'Missing or invalid query param: zip (expected 5-digit US ZIP)' }, 400);
+  }
+
+  try {
+    const results = await liveSearch(q.trim(), zip);
+    return c.json({ query: q.trim(), zip, results });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    log.error('live search failed', msg);
+    return c.json({ error: msg }, 500);
+  }
 });
 
 const port = env.PORT;

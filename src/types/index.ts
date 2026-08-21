@@ -168,4 +168,6 @@ export interface UserSettings {
   monthlyBudget: number;
   budgetAlertsEnabled: boolean;
   dietaryFilters: string[];
+  zip: string | null;
+  zipResolvedAt: string | null;
 }

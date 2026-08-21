@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router';
 import { AppShell } from './components/layout/AppShell';
 import { HomePage } from './pages/HomePage';
@@ -8,17 +8,18 @@ import { RoutePage } from './pages/RoutePage';
 import { StoresPage } from './pages/StoresPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { LoginPage } from './pages/LoginPage';
+import { ZipPrompt } from './components/ZipPrompt';
 import { mockItems } from './data/mockItems';
 import { usePriceStore } from './stores/usePriceStore';
 import { useAuthStore } from './stores/useAuthStore';
+import { useSettingsStore } from './stores/useSettingsStore';
 import { liveEnabled } from './lib/api';
 
 export default function App() {
-  // On boot, eagerly hydrate live prices for every catalog item so the whole
-  // app sees real Mariano's prices where we have them. Safe no-op when the
-  // feature flag is off or the API is unreachable.
   const hydrateLiveItem = usePriceStore((s) => s.hydrateLiveItem);
   const authMode = useAuthStore((s) => s.mode);
+  const zip = useSettingsStore((s) => s.zip);
+  const [showZipPrompt, setShowZipPrompt] = useState(false);
 
   useEffect(() => {
     if (!liveEnabled) return;
@@ -27,10 +28,20 @@ export default function App() {
     }
   }, [hydrateLiveItem]);
 
+  // Show ZIP prompt after auth if no ZIP is set
+  useEffect(() => {
+    if (authMode !== null && !zip) {
+      setShowZipPrompt(true);
+    }
+  }, [authMode, zip]);
+
   const isAuthed = authMode !== null;
 
   return (
     <BrowserRouter>
+      {showZipPrompt && (
+        <ZipPrompt onComplete={() => setShowZipPrompt(false)} />
+      )}
       <Routes>
         <Route
           path="/login"

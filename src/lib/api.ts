@@ -59,3 +59,94 @@ export async function fetchItemBest(itemId: string): Promise<LivePrice[] | null>
 export async function fetchHealth(): Promise<{ ok: boolean; priceCount: number } | null> {
   return safeFetch<{ ok: boolean; priceCount: number }>('/api/health');
 }
+
+// ZIP-based endpoints (Ship 4)
+
+export interface ResolvedLocation {
+  zip: string;
+  blsAreaCode: string;
+  blsAreaName: string;
+  krogerStores: { storeId: string; locationId: string; name: string; address: string; lat: number; lng: number }[];
+  chains: string[];
+}
+
+export interface CascadedPrice {
+  itemId: string;
+  category: string;
+  productId: string;
+  productName: string;
+  brand: string | null;
+  displaySize: string | null;
+  storeId: string;
+  storeName: string;
+  price: number;
+  salePrice: number | null;
+  onSale: boolean;
+  unitPrice: number | null;
+  unitPriceLabel: string | null;
+  sourceAdapter: string;
+  sourcePriority: number;
+  fetchedAt: string;
+}
+
+export interface CascadeResult {
+  zip: string;
+  items: Record<string, CascadedPrice[]>;
+  coverage: { total: number; covered: number; percentage: number };
+}
+
+export async function postLocation(zip: string): Promise<ResolvedLocation | null> {
+  try {
+    const res = await fetch(`${API_BASE}/api/location`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ zip }),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as ResolvedLocation;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchZipPrices(zip: string): Promise<CascadeResult | null> {
+  try {
+    const res = await fetch(`${API_BASE}/api/prices/${encodeURIComponent(zip)}`);
+    if (!res.ok) return null;
+    return (await res.json()) as CascadeResult;
+  } catch {
+    return null;
+  }
+}
+
+export interface SearchProduct {
+  productId: string;
+  upc: string | null;
+  name: string;
+  brand: string | null;
+  size: string | null;
+  price: number | null;
+  salePrice: number | null;
+  onSale: boolean;
+  inStock: boolean;
+  imageUrl: string | null;
+  category: string;
+  sourceUrl: string | null;
+}
+
+export interface SearchResult {
+  query: string;
+  zip: string;
+  results: SearchProduct[];
+}
+
+export async function searchProducts(query: string, zip: string): Promise<SearchResult | null> {
+  try {
+    const params = new URLSearchParams({ q: query, zip });
+    const res = await fetch(`${API_BASE}/api/search?${params.toString()}`);
+    if (!res.ok) return null;
+    return (await res.json()) as SearchResult;
+  } catch {
+    return null;
+  }
+}

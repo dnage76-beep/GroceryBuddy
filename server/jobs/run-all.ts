@@ -3,7 +3,8 @@
 // overnight heartbeat cycle.
 //
 // Order matters:
-//   1. Real API adapters first (fastest, most reliable)
+//   0. BLS government averages (fast API call, nationwide fallback)
+//   1. Real API adapters (fastest, most reliable)
 //      - Kroger (Mariano's)
 //      - Target (Redsky)
 //   2. Real Playwright adapters (slower, can flake)
@@ -14,7 +15,7 @@
 //
 // Each step is isolated: a failure in one never cascades to the next.
 //
-// Run with: npx tsx server/jobs/run-all.ts
+// Run with: npx tsx server/jobs/run-all.ts [--zip 60067]
 
 import { supabase } from '../db/client.js';
 import { createLogger } from '../lib/log.js';
@@ -25,6 +26,8 @@ import { ingestWholeFoodsStore } from '../adapters/wholefoods/ingest.js';
 import { ingestAldiStore } from '../adapters/aldi/ingest.js';
 import { ingestCostcoStore } from '../adapters/costco/ingest.js';
 import { fillStoreSynthetic } from '../adapters/synthetic/fill.js';
+import { ingestBls } from '../adapters/bls/ingest.js';
+import { ingestHebStore } from '../adapters/heb/ingest.js';
 
 const log = createLogger('job:run-all');
 
@@ -59,9 +62,24 @@ async function runStep<T>(name: string, fn: () => Promise<T>): Promise<{ ok: boo
 
 async function main() {
   const allStart = Date.now();
-  log.info('Run-all job starting');
+  const zipArg = process.argv.find((a) => a.startsWith('--zip'));
+  const zip = zipArg ? process.argv[process.argv.indexOf(zipArg) + 1] : undefined;
+
+  log.info(`Run-all job starting${zip ? ` (zip=${zip})` : ''}`);
 
   const steps: StepResult[] = [];
+
+  // 0. BLS government averages (fast, always available)
+  if (zip) {
+    const step = await runStep('bls', () => ingestBls(zip));
+    steps.push({
+      name: `bls:${zip}`,
+      productsIndexed: 0,
+      pricesWritten: step.result?.pricesWritten ?? 0,
+      errors: step.result?.errors ?? (step.error ? [step.error] : []),
+      durationMs: step.durationMs,
+    });
+  }
 
   // 1. Kroger
   const { data: krogerStores } = await supabase
@@ -192,7 +210,31 @@ async function main() {
     });
   }
 
-  // 6. Synthetic fill for every remaining store
+  // 6. H-E-B (Playwright, Texas only)
+  const { data: hebStores } = await supabase
+    .from('stores')
+    .select('id, name, zip')
+    .eq('chain', 'heb');
+
+  for (const store of hebStores ?? []) {
+    if (!store.zip) continue;
+    const step = await runStep(`heb:${store.id}`, () =>
+      ingestHebStore({
+        storeId: store.id,
+        zip: store.zip!,
+        chain: 'heb',
+      })
+    );
+    steps.push({
+      name: `heb:${store.id}`,
+      productsIndexed: step.result?.productsIndexed ?? 0,
+      pricesWritten: step.result?.pricesWritten ?? 0,
+      errors: step.result?.errors ?? (step.error ? [step.error] : []),
+      durationMs: step.durationMs,
+    });
+  }
+
+  // 7. Synthetic fill for every remaining store
   const { data: allStores } = await supabase
     .from('stores')
     .select('id, name, chain')
